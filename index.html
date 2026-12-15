@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>12초를 맞춰라</title>
+<style>
+:root{--bg:#eef3f8;--card:#fff;--ink:#14213d;--sub:#5b6b85;--line:#d5dfeb;--go:#1d4ed8;--stop:#e8501f;--me:#fff3cd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Malgun Gothic",sans-serif;touch-action:manipulation;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:980px;margin:0 auto;padding:18px 14px 40px}
+h1{margin:0 0 12px;font-size:30px;letter-spacing:-1px}
+h2{margin:0 0 10px;font-size:17px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px;overflow-x:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+input{font:inherit;padding:10px;border:1px solid var(--line);border-radius:9px;min-width:0;flex:1}
+button{font:inherit;color:inherit;cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:9px;padding:9px 13px;font-weight:700}
+button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+#watch{display:block;width:230px;height:230px;border-radius:50%;margin:8px auto;font-size:30px;font-weight:800;color:#fff;background:var(--go);border:10px solid #c7d6f8;user-select:none}
+#watch.run{background:var(--stop);border-color:#fbd0c0}
+#last{text-align:center;min-height:52px;font-size:15px;color:var(--sub)}
+#last b{display:block;font-size:30px;color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:center}
+th{color:var(--sub);font-size:12.5px}
+tr.me td{background:var(--me)}
+tr.sum td{font-weight:800}
+.link{border:0;background:none;text-decoration:underline;padding:4px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.stats div,.stats button{border:1px solid var(--line);border-radius:10px;padding:10px 4px;text-align:center;font-size:13px}
+.stats b{display:block;font-size:20px}
+.note{font-size:12.5px;color:var(--sub);line-height:1.6;margin:8px 0 0}
+#mask,#tmask{position:fixed;inset:0;background:#14213d80;overflow-y:auto;padding:24px 12px}
+#mask>div,#tmask>div{max-width:560px;margin:0 auto}
+[hidden]{display:none!important}
+/* 태블릿 가로 화면 (Galaxy Tab S6 Lite) */
+@media(orientation:landscape) and (min-width:900px){
+  body{height:100vh;height:100dvh;overflow:hidden}
+  main{max-width:none;height:100%;padding:8px 10px;display:grid;gap:10px;grid-template-columns:minmax(270px,.8fr) 1.2fr 1.2fr;grid-template-rows:minmax(0,1fr)}
+  .side,.cols>.card{min-height:0;overflow:auto;overscroll-behavior:contain}
+  .side{display:flex;flex-direction:column;gap:8px}
+  .cols{display:contents}
+  .card{margin:0;padding:12px}
+  h1{margin:0;font-size:24px}
+  .side .card{flex-shrink:0}
+  .side input{flex:1 1 100%;padding:8px 10px}
+  #enter{width:100%}
+  #watch{width:min(230px,36vh);height:min(230px,36vh);margin:0 auto 6px}
+  #mask,#tmask{padding:12px}
+  #mask>div,#tmask>div{max-width:1100px}
+  .detail{display:grid;grid-template-columns:1.6fr 1fr;gap:20px;align-items:start}
+}
+button{min-height:40px}
+th,td{padding-left:4px;padding-right:4px}
+</style>
+</head>
+<body>
+<main>
+  <div class="side">
+  <h1>12초를 맞춰라</h1>
+  <div class="card">
+    <div class="row">
+      <input id="room" maxlength="20" placeholder="방 이름 (예: 1-3)">
+      <input id="name" maxlength="12" placeholder="개인 이름 (예: 3번 김민준)">
+      <button id="enter">입장</button>
+    </div>
+    <p class="note" id="status"></p>
+  </div>
+
+  <div class="card">
+    <button id="watch">시작</button>
+    <div id="last"></div>
+  </div>
+
+  <button id="teacher">교사 설정</button>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <h2>우리 방 전체 기록</h2>
+      <div id="all"></div>
+    </div>
+    <div class="card">
+      <h2>리더보드</h2>
+      <div class="row" id="views"></div>
+      <div id="board"></div>
+      <p class="note">이름을 누르면 개인 기록이 나옵니다. 대푯값이 12초에 가까울수록 순위가 높습니다.</p>
+    </div>
+  </div>
+</main>
+<div id="mask" hidden><div class="card" id="detail"></div></div>
+
+<div id="tmask" hidden><div class="card">
+  <div class="row" style="justify-content:space-between"><h2>교사 설정</h2><button id="tclose">닫기</button></div>
+  <h2>학생 이름</h2>
+  <div class="row"><input id="tname" list="names" maxlength="12" placeholder="기존 학생 선택 또는 새 이름 입력" autocomplete="off"><datalist id="names"></datalist></div>
+  <h2 style="margin-top:14px">기록 넣기</h2>
+  <div class="row"><input id="tvals" placeholder="예: 10.3, 11.2, 13.8, 14.7, 15" autocomplete="off"><button id="tadd">넣기</button></div>
+  <p class="note" id="tmsg">쉼표나 띄어쓰기로 구분해 초 단위로 입력하세요.</p>
+  <h2 style="margin-top:14px">개별 삭제</h2>
+  <div id="tlist"></div>
+  <h2 style="margin-top:14px">방 삭제</h2>
+  <button id="troom">이 방의 모든 기록 삭제</button>
+</div></div>
+
+<script>
+const DB='https://anglegame-4ba4d-default-rtdb.asia-southeast1.firebasedatabase.app';
+const PASS='0598';
+const KINDS={mean:'평균',median:'중앙값',mode:'최빈값'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const safe=s=>String(s).trim().replace(/\s+/g,' ').replace(/[.#$\[\]\/\u0000-\u001f\u007f]/g,'_');
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let room='',me='',data={recs:{},picks:{}},view='pick',width=10,rel=false,mode='live',open=null,cmp=null,cmpRel=true,started=0,shown='';
+let queue=store.get('t12_queue',[]);
+
+/* ---------- 서버 (rooms/t12_방이름) ---------- */
+const url=(r,p)=>DB+'/rooms/'+encodeURIComponent('t12_'+r)+(p?'/'+p.split('/').map(encodeURIComponent).join('/'):'')+'.json';
+async function send(method,r,path,body){
+  const res=await fetch(url(r,path),{method,body:body===undefined?undefined:JSON.stringify(body)});
+  if(!res.ok) throw new Error(res.status);
+  return res;
+}
+let flushing=false;
+async function flush(){
+  if(flushing) return;
+  flushing=true;
+  try{
+    while(queue.length){
+      const q=queue[0];
+      await send('PUT',q.room,q.path,q.body);
+      queue.shift(); store.set('t12_queue',queue);
+    }
+  }catch(e){}
+  flushing=false;
+}
+function apply(path,body){ const [a,b]=path.split('/'); data[a][b]=body; }
+function save(path,body){
+  queue.push({room,path,body}); store.set('t12_queue',queue);
+  apply(path,body); render(); flush();
+}
+async function poll(){
+  if(!room) return;
+  const r=room;
+  await flush();
+  try{
+    const v=await (await send('GET',r,'')).json()||{};
+    if(r!==room) return;
+    data={recs:v.recs||{},picks:v.picks||{}};
+    queue.filter(q=>q.room===r).forEach(q=>apply(q.path,q.body));
+    status('서버 연결됨');
+  }catch(e){ status('서버 연결 실패. 기록은 이 기기에 보관했다가 다시 보냅니다.'); }
+  render();
+}
+const status=t=>$('status').textContent=(room?'현재 방: '+room+(me?' · '+me:' · 구경 모드')+' · ':'')+t;
+
+/* ---------- 통계 (시간은 0.1초 단위 정수로 계산) ---------- */
+function students(){
+  const m={};
+  Object.entries(data.recs).forEach(([id,r])=>{
+    if(!r||!r.name||!Number.isFinite(r.v)) return;
+    const k=safe(r.name).toLowerCase();
+    (m[k]=m[k]||{key:k,name:r.name,list:[]}).list.push({id,v:r.v,ts:r.ts});
+  });
+  Object.values(m).forEach(s=>s.list.sort((a,b)=>a.ts-b.ts));
+  return m;
+}
+function stats(vals){
+  const a=[...vals].sort((x,y)=>x-y),n=a.length;
+  const count={}; a.forEach(v=>count[v]=(count[v]||0)+1);
+  const top=Math.max(...Object.values(count)),keys=Object.keys(count);
+  const modes=keys.length>1&&keys.every(k=>count[k]===top)?[]:keys.filter(k=>count[k]===top).map(Number).sort((x,y)=>x-y);
+  return {mean:[a.reduce((s,v)=>s+v,0)/n],median:[(a[(n-1)>>1]+a[n>>1])/2],mode:modes};
+}
+const sec=v=>String(Math.round(v*10)/100);
+const text=list=>list.length?list.map(sec).join(', ')+'초':'없음';
+// 최빈값이 여러 개면 12초에서 가장 먼 값으로 순위를 매김
+const gap=list=>list.length?Math.round(Math.max(...list.map(v=>Math.abs(v-120)))*100)/100:Infinity;
+
+// 줄기: 초의 정수 부분, 잎: 소수 첫째 자리
+function stem(vals){
+  const a=[...vals].sort((x,y)=>x-y);
+  let rows='';
+  for(let k=Math.floor(a[0]/10);k<=Math.floor(a[a.length-1]/10);k++)
+    rows+=`<tr><td><b>${k}</b></td><td style="text-align:left;border-left:2px solid #14213d;letter-spacing:1px">${a.filter(v=>Math.floor(v/10)===k).map(v=>v%10).join(' ')}</td></tr>`;
+  return `<p class="note">(12 | 3은 12.3초)</p><table><tr><th style="width:56px">줄기</th><th style="text-align:left">잎</th></tr>${rows}</table>`;
+}
+// feed를 넘기면(방 전체) '실시간 기록' 보기가 추가됨
+function table(vals,feed){
+  const m=!feed&&mode==='live'?'stem':mode;
+  if(!vals.length) return '<p class="note">아직 기록이 없습니다.</p>';
+  const tabs=`<div class="row">${[...(feed?[['live','실시간 기록']]:[]),['stem','줄기와 잎'],['freq','도수'],['rel','상대도수']].map(([k,t])=>`<button data-m="${k}" class="${k===m?'on':''}">${t}</button>`).join('')}</div>`;
+  if(m==='live') return tabs+`<table><tr><th>이름</th><th>기록</th><th>시각</th></tr>${[...feed].sort((x,y)=>y.ts-x.ts).map(r=>`<tr><td>${esc(r.name)}</td><td><b>${(r.v/10).toFixed(1)}초</b></td><td>${new Date(+r.ts).toLocaleTimeString('ko-KR')}</td></tr>`).join('')}</table>`;
+  if(m==='stem') return tabs+stem(vals);
+  const w=width,first=Math.floor(Math.min(...vals)/w)*w,max=Math.max(...vals);
+  let rows='';
+  const freq=[];
+  for(let lo=first;lo<=max;lo+=w){
+    const f=vals.filter(v=>v>=lo&&v<lo+w).length;
+    freq.push(f);
+    rows+=`<tr><td>${sec(lo)} 이상 ~ ${sec(lo+w)} 미만</td><td>${f}</td>${rel?`<td>${(f/vals.length).toFixed(2)}</td>`:''}</tr>`;
+  }
+  return tabs+`<div class="row" style="margin-top:8px">계급의 크기 ${[1,5,10,20,120,240].map(x=>`<button data-w="${x}" class="${x===w?'on':''}">${x/10}초</button>`).join('')}</div>
+  <table><tr><th>기록(초)</th><th>도수(번)</th>${rel?'<th>상대도수</th>':''}</tr>${rows}
+  <tr class="sum"><td>합계</td><td>${vals.length}</td>${rel?'<td>1</td>':''}</tr></table>
+  ${rel?'<p class="note">상대도수는 소수 셋째 자리에서 반올림했습니다.</p>':''}
+  <h2 style="margin-top:14px">${rel?'상대도수':'도수'}의 분포</h2>
+  ${graph(freq,first,w,vals.length)}`;
+}
+
+/* 히스토그램 + 도수분포다각형 */
+function graph(freq,first,w,n){
+  const ys=freq.map(f=>rel?f/n:f),max=Math.max(...ys);
+  const step=rel?([.05,.1,.2,.25].find(x=>x*5>=max)||.25):Math.ceil(max/5);
+  const top=step*Math.ceil(max/step-1e-9);
+  const L=40,B=190,H=165,bw=390/(freq.length+2);
+  const X=i=>L+bw*i,Y=v=>B-v/top*H;
+  let g='';
+  for(let i=0;i<=Math.round(top/step);i++){
+    const v=i*step;
+    g+=`<line x1="${L}" x2="430" y1="${Y(v)}" y2="${Y(v)}" stroke="#d5dfeb"/><text x="${L-5}" y="${Y(v)+4}" text-anchor="end">${rel?v.toFixed(2):v}</text>`;
+  }
+  ys.forEach((v,i)=>g+=`<rect x="${X(i+1)}" y="${Y(v)}" width="${bw}" height="${B-Y(v)}" fill="#bcd0fa" stroke="#1d4ed8"><title>${sec(first+w*i)}초 이상 ${sec(first+w*(i+1))}초 미만: ${freq[i]}번 (${(freq[i]/n).toFixed(2)})</title></rect>`);
+  const pts=[0,...ys,0].map((v,i)=>[X(i)+bw/2,Y(v)]);
+  g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="#e8501f" stroke-width="2"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#e8501f"/>`).join('');
+  const skip=Math.ceil(28/bw);
+  for(let i=0;i<=freq.length;i+=skip) g+=`<text x="${X(i+1)}" y="${B+15}" text-anchor="middle">${sec(first+w*i)}</text>`;
+  return `<svg viewBox="0 0 450 225" width="100%" role="img" aria-label="히스토그램과 도수분포다각형" font-size="11" fill="#5b6b85">${g}
+  <line x1="${L}" x2="430" y1="${B}" y2="${B}" stroke="#14213d"/><text x="${L}" y="14" text-anchor="middle">${rel?'상대도수':'(번)'}</text><text x="440" y="${B+30}" text-anchor="end">(초)</text></svg>`;
+}
+
+/* 두 학생 비교: 도수의 총합이 다르므로 상대도수로 비교 */
+function compare(pair){
+  const C=['#1d4ed8','#e8501f'],w=width;
+  const P=pair.map(p=>{const v=p.list.map(r=>r.v);return {name:esc(p.name),key:p.key,v,st:stats(v)};});
+  const all=P.flatMap(p=>p.v),first=Math.floor(Math.min(...all)/w)*w;
+  const los=[]; for(let lo=first;lo<=Math.max(...all);lo+=w) los.push(lo);
+  P.forEach(p=>p.f=los.map(lo=>p.v.filter(v=>v>=lo&&v<lo+w).length));
+  const val=(p,f)=>cmpRel?f/p.v.length:f;
+  const max=Math.max(...P.flatMap(p=>p.f.map(f=>val(p,f))));
+  const step=cmpRel?([.05,.1,.2,.25].find(x=>x*5>=max)||.25):Math.ceil(max/5),top=step*Math.ceil(max/step-1e-9);
+  const bw=390/(los.length+2),X=i=>40+bw*(i+.5),Y=v=>190-v/top*165;
+  let g='';
+  for(let i=0;i<=Math.round(top/step);i++) g+=`<line x1="40" x2="430" y1="${Y(i*step)}" y2="${Y(i*step)}" stroke="#d5dfeb"/><text x="35" y="${Y(i*step)+4}" text-anchor="end">${cmpRel?(i*step).toFixed(2):i*step}</text>`;
+  P.forEach((p,n)=>{
+    const pts=[0,...p.f.map(f=>val(p,f)),0].map((v,i)=>[X(i),Y(v)]);
+    g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${C[n]}" stroke-width="2.5" ${n?'stroke-dasharray="7 4"':''}/>`+pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="3" fill="${C[n]}"/>`).join('');
+  });
+  for(let i=0;i<=los.length;i+=Math.ceil(28/bw)) g+=`<text x="${40+bw*(i+1)}" y="205" text-anchor="middle">${sec(first+w*i)}</text>`;
+  const head=P.map((p,n)=>`<th style="color:${C[n]}">${p.name}</th>`).join('');
+  const line=(t,fn)=>`<tr><td>${t}</td>${P.map(p=>`<td>${fn(p)}</td>`).join('')}</tr>`;
+  return `<div class="row" style="justify-content:space-between"><h2>기록 비교</h2><button data-close="1">닫기</button></div>
+  <div class="detail"><div>
+  <table><tr><th>항목</th>${head}</tr>${line('시행 횟수',p=>p.v.length+'회')}${Object.entries(KINDS).map(([k,t])=>line(t,p=>text(p.st[k]))).join('')}</table>
+  <h2 style="margin-top:14px">${cmpRel?'상대도수':'도수'}의 분포 (도수분포다각형)</h2>
+  <div class="row">세로축 ${[['도수',false],['상대도수',true]].map(([t,v])=>`<button data-cy="${+v}" class="${v===cmpRel?'on':''}">${t}</button>`).join('')}</div>
+  <p class="note"><span style="color:${C[0]}">━ ${P[0].name}</span> &nbsp; <span style="color:${C[1]}">┅ ${P[1].name}</span></p>
+  <svg viewBox="0 0 450 215" width="100%" font-size="11" fill="#5b6b85" role="img" aria-label="두 학생 비교 그래프">${g}<line x1="40" x2="430" y1="190" y2="190" stroke="#14213d"/><text x="448" y="205" text-anchor="end">(초)</text></svg>
+  </div><div>
+  <div class="row">계급의 크기 ${[1,5,10,20,120,240].map(x=>`<button data-w="${x}" class="${x===w?'on':''}">${x/10}초</button>`).join('')}</div>
+  <table><tr><th rowspan="2">기록(초)</th>${P.map((p,n)=>`<th colspan="2" style="color:${C[n]}">${p.name}</th>`).join('')}</tr>
+  <tr><th>도수</th><th>상대도수</th><th>도수</th><th>상대도수</th></tr>
+  ${los.map((lo,i)=>`<tr><td>${sec(lo)}~${sec(lo+w)}</td>${P.map(p=>`<td>${p.f[i]}</td><td>${(p.f[i]/p.v.length).toFixed(2)}</td>`).join('')}</tr>`).join('')}
+  <tr class="sum"><td>합계</td>${P.map(p=>`<td>${p.v.length}</td><td>1</td>`).join('')}</tr></table>
+  <p class="note">계급 "a~b"는 a초 이상 b초 미만입니다.</p>
+  </div></div>`;
+}
+
+/* ---------- 화면 ---------- */
+const keyOf=n=>safe(n).toLowerCase();
+function renderTeacher(){
+  if($('tmask').hidden) return;
+  const m=students(),x=m[keyOf($('tname').value)];
+  const names=Object.values(m).map(p=>`<option value="${esc(p.name)}"></option>`).join('');
+  const list=x?`<table><tr><th>회</th><th>기록</th><th></th></tr>${x.list.map((r,i)=>`<tr><td>${i+1}</td><td>${(r.v/10).toFixed(1)}초</td><td><button data-del="${esc(r.id)}">삭제</button></td></tr>`).join('')}</table>
+  <button data-delstu="${esc(x.key)}">${esc(x.name)}의 기록 모두 삭제</button>`:'<p class="note">위에서 기록이 있는 학생의 이름을 선택하세요.</p>';
+  if($('names').innerHTML!==names) $('names').innerHTML=names;
+  if($('tlist').dataset.html!==list){ $('tlist').dataset.html=list; $('tlist').innerHTML=list; }
+}
+async function remove(path){
+  await send('DELETE',room,path);
+  queue=queue.filter(q=>!(q.room===room&&q.path===path)); store.set('t12_queue',queue);
+  const [a,b]=path.split('/'); delete data[a][b];
+}
+
+function render(){
+  renderTeacher();
+  const all=Object.values(students());
+  const sig=JSON.stringify([data,view,width,mode,open,cmp,cmpRel,me,room]);
+  if(sig===shown) return;
+  shown=sig;
+  const every=all.flatMap(s=>s.list.map(r=>r.v));
+  const total=every.length?stats(every):null;
+  $('all').innerHTML=(total?`<div class="stats">${Object.entries(KINDS).map(([k,t])=>`<div>우리 방 ${t}<b>${text(total[k])}</b></div>`).join('')}</div>`:'')+table(every,all.flatMap(s=>s.list.map(r=>({name:s.name,v:r.v,ts:r.ts}))));
+
+  $('views').innerHTML=Object.entries({pick:'각자 선택한 값',...KINDS}).map(([k,t])=>`<button data-view="${k}" class="${k===view?'on':''}">${t}</button>`).join('');
+  const rows=all.map(s=>{
+    const kind=view==='pick'?data.picks[s.key]:view;
+    const list=KINDS[kind]?stats(s.list.map(r=>r.v))[kind]:null;
+    const g=list?gap(list):Infinity;
+    return {s,kind,list,g};
+  }).sort((a,b)=>(a.g===b.g?0:a.g-b.g)||a.s.name.localeCompare(b.s.name,'ko'));
+  const bar=rows.length?`<div class="row" style="margin-top:8px"><button data-mode="1" class="${cmp?'on':''}">${cmp?'비교 취소':'비교'}</button>${cmp?`<span>비교할 두 명의 이름을 누르세요 (${cmp.length}/2)</span>`:''}</div>`:'';
+  $('board').innerHTML=rows.length?bar+'<table><tr><th>순위</th><th>이름</th><th>대푯값</th><th>12초와의 차</th></tr>'+rows.map(x=>{
+    const ok=x.g!==Infinity;
+    const info=!x.list?'선택 전':`${KINDS[x.kind]} ${text(x.list)}`;
+    return `<tr class="${x.s.key===safe(me).toLowerCase()?'me':''}"><td>${ok?rows.findIndex(y=>y.g===x.g)+1:'-'}</td>
+    <td><button class="link${cmp&&cmp.includes(x.s.key)?' on':''}" data-open="${esc(x.s.key)}">${esc(x.s.name)}</button></td><td>${info}</td><td>${ok?sec(x.g)+'초':'-'}</td></tr>`;
+  }).join('')+'</table>':'<p class="note">아직 참가자가 없습니다.</p>';
+
+  const s=open&&students()[open];
+  const pair=cmp&&cmp.length===2?cmp.map(k=>students()[k]):[];
+  const both=pair.length===2&&pair.every(Boolean);
+  $('mask').hidden=!s&&!both;
+  if(both){ $('detail').innerHTML=compare(pair); return; }
+  if(!s) return;
+  const vals=s.list.map(r=>r.v),st=stats(vals),mine=s.key===safe(me).toLowerCase(),pick=data.picks[s.key];
+  $('detail').innerHTML=`<div class="row" style="justify-content:space-between"><h2>${esc(s.name)}의 기록 (${vals.length}회)</h2><button data-close="1">닫기</button></div>
+  <div class="detail"><div><div class="stats">${Object.entries(KINDS).map(([k,t])=>mine
+    ?`<button data-pick="${k}" class="${pick===k?'on':''}">${t}<b>${text(st[k])}</b></button>`
+    :`<div>${t}${pick===k?' (선택)':''}<b>${text(st[k])}</b></div>`).join('')}</div>
+  ${mine?`<p class="note">리더보드에 올릴 대푯값을 눌러 고르세요. 최빈값이 여러 개면 12초에서 가장 먼 값으로 순위를 정합니다.</p>`:''}
+  ${table(vals)}
+  </div><div><h2 style="margin-top:14px">시행 순서대로 보기</h2>
+  <table><tr><th>회</th><th>기록</th></tr>${s.list.map((r,i)=>`<tr><td>${i+1}</td><td>${(r.v/10).toFixed(1)}초</td></tr>`).join('')}</table></div></div>`;
+}
+
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const d=b.dataset;
+  if(d.w) width=+d.w;
+  else if(d.m){ mode=d.m; rel=mode==='rel'; }
+  else if(d.cy) cmpRel=d.cy==='1';
+  else if(d.view) view=d.view;
+  else if(d.mode) cmp=cmp?null:[];
+  else if(d.open&&cmp) cmp=cmp.includes(d.open)?cmp.filter(k=>k!==d.open):[...cmp,d.open].slice(-2);
+  else if(d.open) open=d.open;
+  else if(d.close){ open=null; cmp=null; }
+  else if(d.pick) return save('picks/'+open,d.pick);
+  else if(d.del){
+    if(!confirm('이 기록을 삭제할까요?')) return;
+    try{ await remove('recs/'+d.del); }catch(err){ alert('삭제하지 못했습니다.'); }
+  } else if(d.delstu){
+    const x=students()[d.delstu];
+    if(!x||!confirm(x.name+'의 기록을 모두 삭제할까요?')) return;
+    try{ for(const r of x.list) await remove('recs/'+r.id); await remove('picks/'+x.key); }catch(err){ alert('일부를 삭제하지 못했습니다.'); }
+  } else return;
+  render();
+});
+
+$('watch').onclick=()=>{
+  const w=$('watch');
+  if(!me){ alert('방 이름과 개인 이름을 입력하고 입장해 주세요.'); return; }
+  if(!started){
+    started=performance.now(); w.textContent='멈춤'; w.classList.add('run');
+    $('last').textContent='마음속으로 12초를 세고 멈춤을 누르세요.';
+    return;
+  }
+  const v=Math.round((performance.now()-started)/100);
+  started=0; w.textContent='다시 시작'; w.classList.remove('run');
+  if(v<10){ $('last').textContent='1초 미만은 잘못 누른 것으로 보고 저장하지 않았습니다.'; return; }
+  $('last').innerHTML=`<b>${(v/10).toFixed(1)}초</b>12초와 ${(Math.abs(v-120)/10).toFixed(1)}초 차이`;
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  save('recs/'+id,{name:me,v,ts:Date.now()});
+};
+
+function enter(){
+  const r=safe($('room').value);
+  if(!r){ $('room').focus(); return; }
+  room=r; me=$('name').value.trim().replace(/\s+/g,' ');
+  store.set('t12_user',{room,me});
+  data={recs:{},picks:{}}; open=null; cmp=null; $('tmask').hidden=true; started=0; shown='';
+  $('watch').textContent='시작'; $('watch').classList.remove('run'); $('last').textContent='';
+  status('불러오는 중'); render(); poll();
+}
+$('enter').onclick=enter;
+
+$('teacher').onclick=()=>{
+  if(!room){ alert('먼저 방에 입장해 주세요.'); return; }
+  const p=prompt('교사 비밀번호');
+  if(p===null) return;
+  if(p!==PASS){ alert('비밀번호가 다릅니다.'); return; }
+  $('tname').value=''; $('tvals').value=''; $('tmsg').textContent='쉼표나 띄어쓰기로 구분해 초 단위로 입력하세요.';
+  $('tmask').hidden=false; renderTeacher();
+};
+$('tclose').onclick=()=>$('tmask').hidden=true;
+$('tname').oninput=renderTeacher;
+$('tadd').onclick=()=>{
+  const name=$('tname').value.trim().replace(/\s+/g,' ');
+  const parts=$('tvals').value.split(/[,\s]+/).filter(Boolean);
+  const vals=parts.map(t=>Math.round(Number(t)*10));
+  if(!name){ $('tmsg').textContent='학생 이름을 먼저 입력하세요.'; return; }
+  if(!vals.length||vals.some(v=>!(v>0&&v<=6000))){ $('tmsg').textContent='0보다 크고 600 이하인 숫자만 입력하세요. 아무것도 저장하지 않았습니다.'; return; }
+  const who=students()[keyOf(name)]?.name||name,now=Date.now();
+  vals.forEach((v,i)=>save('recs/'+(now+i).toString(36)+Math.random().toString(36).slice(2,7),{name:who,v,ts:now+i}));
+  $('tvals').value='';
+  $('tmsg').textContent=`${who}에게 ${vals.length}개 기록을 넣었습니다: ${vals.map(v=>(v/10).toFixed(1)).join(', ')}`;
+};
+$('troom').onclick=async()=>{
+  if(!confirm(room+' 방의 모든 기록을 삭제할까요? 되돌릴 수 없습니다.')) return;
+  try{
+    await send('DELETE',room,'');
+    queue=queue.filter(q=>q.room!==room); store.set('t12_queue',queue);
+    data={recs:{},picks:{}}; render();
+  }catch(e){ alert('삭제하지 못했습니다.'); }
+};
+
+const saved=store.get('t12_user',null);
+$('room').value=new URLSearchParams(location.search).get('room')||saved?.room||'';
+$('name').value=saved?.me||'';
+render();
+setInterval(()=>{ if(!started) poll(); },3000);
+</script>
+</body>
+</html>
